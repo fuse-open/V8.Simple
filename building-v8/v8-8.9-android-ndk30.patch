@@ -1,0 +1,127 @@
+diff --git a/src/inspector/string-16.cc b/src/inspector/string-16.cc
+index 466852f..b6f5e29 100644
+--- a/src/inspector/string-16.cc
++++ b/src/inspector/string-16.cc
+@@ -49,9 +49,10 @@ int64_t charactersToInteger(const UChar* characters, size_t length,
+ }  // namespace
+ 
+ String16::String16(const UChar* characters, size_t size)
+-    : m_impl(characters, size) {}
++    : m_impl(reinterpret_cast<const char16_t*>(characters), size) {}
+ 
+-String16::String16(const UChar* characters) : m_impl(characters) {}
++String16::String16(const UChar* characters)
++    : m_impl(reinterpret_cast<const char16_t*>(characters)) {}
+ 
+ String16::String16(const char* characters)
+     : String16(characters, std::strlen(characters)) {}
+@@ -61,9 +62,9 @@ String16::String16(const char* characters, size_t size) {
+   for (size_t i = 0; i < size; ++i) m_impl[i] = characters[i];
+ }
+ 
+-String16::String16(const std::basic_string<UChar>& impl) : m_impl(impl) {}
++String16::String16(const std::u16string& impl) : m_impl(impl) {}
+ 
+-String16::String16(std::basic_string<UChar>&& impl) : m_impl(impl) {}
++String16::String16(std::u16string&& impl) : m_impl(std::move(impl)) {}
+ 
+ // static
+ String16 String16::fromInteger(int number) {
+@@ -234,7 +235,8 @@ String16 String16::fromUTF16LE(const UChar* stringStart, size_t length) {
+ }
+ 
+ std::string String16::utf8() const {
+-  return UTF16ToUTF8(m_impl.data(), m_impl.size());
++  return UTF16ToUTF8(reinterpret_cast<const UChar*>(m_impl.data()),
++                     m_impl.size());
+ }
+ 
+ }  // namespace v8_inspector
+diff --git a/src/inspector/string-16.h b/src/inspector/string-16.h
+index 88a7584..e423b5f 100644
+--- a/src/inspector/string-16.h
++++ b/src/inspector/string-16.h
+@@ -30,8 +30,8 @@ class String16 {
+   V8_EXPORT String16(const UChar* characters);  // NOLINT(runtime/explicit)
+   V8_EXPORT String16(const char* characters);   // NOLINT(runtime/explicit)
+   String16(const char* characters, size_t size);
+-  explicit String16(const std::basic_string<UChar>& impl);
+-  explicit String16(std::basic_string<UChar>&& impl);
++  explicit String16(const std::u16string& impl);
++  explicit String16(std::u16string&& impl);
+ 
+   String16& operator=(const String16&) V8_NOEXCEPT = default;
+   String16& operator=(String16&&) V8_NOEXCEPT = default;
+@@ -47,7 +47,9 @@ class String16 {
+   uint64_t toUInt64(bool* ok = nullptr) const;
+   int toInteger(bool* ok = nullptr) const;
+   String16 stripWhiteSpace() const;
+-  const UChar* characters16() const { return m_impl.c_str(); }
++  const UChar* characters16() const {
++    return reinterpret_cast<const UChar*>(m_impl.c_str());
++  }
+   size_t length() const { return m_impl.length(); }
+   bool isEmpty() const { return !m_impl.length(); }
+   UChar operator[](size_t index) const { return m_impl[index]; }
+@@ -110,7 +112,7 @@ class String16 {
+   static String16 concat(T... args);
+ 
+  private:
+-  std::basic_string<UChar> m_impl;
++  std::u16string m_impl;
+   mutable std::size_t hash_code = 0;
+ };
+ 
+diff --git a/src/inspector/string-util.cc b/src/inspector/string-util.cc
+index 38ced64..0873a53 100644
+--- a/src/inspector/string-util.cc
++++ b/src/inspector/string-util.cc
+@@ -35,7 +35,7 @@ String Binary::toBase64() const {
+   const char* table =
+       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+   if (size() == 0) return {};
+-  std::basic_string<UChar> result;
++  std::u16string result;
+   result.reserve(4 * ((size() + 2) / 3));
+   uint8_t last = 0;
+   for (size_t n = 0; n < size();) {
+diff --git a/src/inspector/v8-string-conversions.cc b/src/inspector/v8-string-conversions.cc
+index 4ccf635..dc9a988 100644
+--- a/src/inspector/v8-string-conversions.cc
++++ b/src/inspector/v8-string-conversions.cc
+@@ -387,8 +387,8 @@ std::string UTF16ToUTF8(const UChar* stringStart, size_t length) {
+   return output;
+ }
+ 
+-std::basic_string<UChar> UTF8ToUTF16(const char* stringStart, size_t length) {
+-  if (!stringStart || !length) return std::basic_string<UChar>();
++std::u16string UTF8ToUTF16(const char* stringStart, size_t length) {
++  if (!stringStart || !length) return std::u16string();
+   std::vector<uint16_t> buffer(length);
+   UChar* bufferStart = buffer.data();
+ 
+@@ -398,9 +398,9 @@ std::basic_string<UChar> UTF8ToUTF16(const char* stringStart, size_t length) {
+                          reinterpret_cast<const char*>(stringStart + length),
+                          &bufferCurrent, bufferCurrent + buffer.size(), nullptr,
+                          true) != conversionOK)
+-    return std::basic_string<uint16_t>();
++    return std::u16string();
+   size_t utf16Length = bufferCurrent - bufferStart;
+-  return std::basic_string<UChar>(bufferStart, bufferStart + utf16Length);
++  return std::u16string(bufferStart, bufferStart + utf16Length);
+ }
+ 
+ }  // namespace v8_inspector
+diff --git a/src/inspector/v8-string-conversions.h b/src/inspector/v8-string-conversions.h
+index c1d69c1..baaf57f 100644
+--- a/src/inspector/v8-string-conversions.h
++++ b/src/inspector/v8-string-conversions.h
+@@ -10,7 +10,7 @@
+ // Conversion routines between UT8 and UTF16, used by string-16.{h,cc}. You may
+ // want to use string-16.h directly rather than these.
+ namespace v8_inspector {
+-std::basic_string<uint16_t> UTF8ToUTF16(const char* stringStart, size_t length);
++std::u16string UTF8ToUTF16(const char* stringStart, size_t length);
+ std::string UTF16ToUTF8(const uint16_t* stringStart, size_t length);
+ }  // namespace v8_inspector
+ 

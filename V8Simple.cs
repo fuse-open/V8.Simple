@@ -76,17 +76,17 @@ public delegate void JSDebugMessageHandler(IntPtr data, JSString message);
 // Context
 public static class Context
 {
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="RetainJSContext")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="RetainJSContext")]
 public static extern void Retain(JSContext context);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="ReleaseJSContext")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="ReleaseJSContext")]
 public static extern void Release(JSContext context);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSContext")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSContext")]
 public static extern JSContext Create([MarshalAs(UnmanagedType.FunctionPtr)]JSCallbackFinalizer callbackFinalizer, [MarshalAs(UnmanagedType.FunctionPtr)]JSExternalFinalizer externalFinalizer);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSContextEvaluateCreate")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSContextEvaluateCreate")]
 public static extern JSValue EvaluateCreate(JSContext context, JSString fileName, JSString code, out JSScriptException error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSContextCopyGlobalObject")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSContextCopyGlobalObject")]
 public static extern JSObject CopyGlobalObject(JSContext context);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetV8Version")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetV8Version")]
 public static extern IntPtr GetV8VersionPtr();
 public static string GetV8Version() { return Marshal.PtrToStringAnsi(GetV8VersionPtr()); }
 }
@@ -94,64 +94,64 @@ public static string GetV8Version() { return Marshal.PtrToStringAnsi(GetV8Versio
 // Debug
 public static class Debug
 {
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="SetJSDebugMessageHandler")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="SetJSDebugMessageHandler")]
 public static extern void SetMessageHandler(JSContext context, IntPtr data, [MarshalAs(UnmanagedType.FunctionPtr)]JSDebugMessageHandler messageHandler);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="SendJSDebugCommand")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="SendJSDebugCommand")]
 public static extern void SendCommand(JSContext context, [MarshalAs(UnmanagedType.LPWStr, SizeParamIndex = 2)]string command, int length);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="ProcessJSDebugMessages")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="ProcessJSDebugMessages")]
 public static extern void ProcessMessages(JSContext context);
 }
 // -------------------------------------------------------------------------
 // Value
 public static class Value
 {
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSValueType")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSValueType")]
 public static extern JSType GetType(JSValue value);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="RetainJSValue")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="RetainJSValue")]
 public static extern void Retain(JSContext context, JSValue value);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="ReleaseJSValue")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="ReleaseJSValue")]
 public static extern void Release(JSContext context, JSValue value);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsInt")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsInt")]
 public static extern int AsInt(JSValue value, out JSRuntimeError error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsDouble")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsDouble")]
 public static extern double AsDouble(JSValue value, out JSRuntimeError error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsString")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsString")]
 public static extern JSString AsString(JSValue value, out JSRuntimeError error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsBool")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsBool")]
 [return: MarshalAs(UnmanagedType.I1)]
 public static extern bool AsBool(JSValue value, out JSRuntimeError error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsObject")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsObject")]
 public static extern JSObject AsObject(JSValue value, out JSRuntimeError error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsArray")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsArray")]
 public static extern JSArray AsArray(JSValue value, out JSRuntimeError error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsFunction")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsFunction")]
 public static extern JSFunction AsFunction(JSValue value, out JSRuntimeError error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsExternal")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueAsExternal")]
 public static extern JSExternal AsExternal(JSValue value, out JSRuntimeError error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueStrictEquals")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSValueStrictEquals")]
 [return: MarshalAs(UnmanagedType.I1)]
 public static extern bool StrictEquals(JSContext context, JSValue obj1, JSValue obj2);
 // --------------------------------------------------------------------------
 // Primitives
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSNull")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSNull")]
 public static extern JSValue JSNull();
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSInt")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSInt")]
 public static extern JSValue CreateInt(int value);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSDouble")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSDouble")]
 public static extern JSValue CreateDouble(double value);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSBool")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSBool")]
 public static extern JSValue CreateBool([MarshalAs(UnmanagedType.I1)]bool value);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateExternalJSArrayBuffer")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateExternalJSArrayBuffer")]
 public static extern JSObject CreateExternalArrayBuffer(JSContext context, IntPtr data, int byteLength);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSCallback")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSCallback")]
 public static extern JSFunction CreateCallback(JSContext context, IntPtr data, [MarshalAs(UnmanagedType.FunctionPtr)]JSCallback callback, out JSScriptException error);
 // --------------------------------------------------------------------------
 // String
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSString")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSString")]
 public static extern JSString CreateString(JSContext context, [MarshalAs(UnmanagedType.LPWStr, SizeParamIndex = 2)]string buffer, int length, out JSRuntimeError error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSStringLength")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSStringLength")]
 public static extern int Length(JSContext context, JSString str);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="WriteJSStringBuffer")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="WriteJSStringBuffer")]
 public static extern void Write(JSContext context, JSString str, [Out, MarshalAs(UnmanagedType.LPWStr)]StringBuilder buffer, [MarshalAs(UnmanagedType.I1)]bool nullTerminate);
 public static string ToString(JSContext context, JSString str)
 {
@@ -159,69 +159,69 @@ public static string ToString(JSContext context, JSString str)
 	Write(context, str, sb, true);
 	return sb.ToString();
 }
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSStringAsValue")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSStringAsValue")]
 public static extern JSValue AsValue(JSString str);
 // -------------------------------------------------------------------------
 // Object
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CopyJSObjectProperty")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CopyJSObjectProperty")]
 public static extern JSValue CopyProperty(JSContext context, JSObject obj, JSString key, out JSScriptException error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="SetJSObjectProperty")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="SetJSObjectProperty")]
 public static extern void SetProperty(JSContext context, JSObject obj, JSString key, JSValue value, out JSScriptException error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CopyJSObjectOwnPropertyNames")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CopyJSObjectOwnPropertyNames")]
 public static extern JSArray CopyOwnPropertyNames(JSContext context, JSObject obj, out JSScriptException error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSObjectHasProperty")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSObjectHasProperty")]
 [return: MarshalAs(UnmanagedType.I1)]
 public static extern bool HasProperty(JSContext context, JSObject obj, JSString key, out JSScriptException error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSObjectArrayBufferData")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSObjectArrayBufferData")]
 public static extern IntPtr GetArrayBufferData(JSContext context, JSObject obj, out JSRuntimeError outError);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSObjectAsValue")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSObjectAsValue")]
 public static extern JSValue AsValue(JSObject obj);
 // -------------------------------------------------------------------------
 // Array
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CopyJSArrayPropertyAtIndex")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CopyJSArrayPropertyAtIndex")]
 public static extern JSValue CopyProperty(JSContext context, JSArray arr, int index, out JSScriptException error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="SetJSArrayPropertyAtIndex")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="SetJSArrayPropertyAtIndex")]
 public static extern void SetProperty(JSContext context, JSArray arr, int index, JSValue value, out JSScriptException error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSArrayLength")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSArrayLength")]
 public static extern int Length(JSContext context, JSArray arr);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSArrayAsValue")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSArrayAsValue")]
 public static extern JSValue AsValue(JSArray arr);
 // -------------------------------------------------------------------------
 // Function
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CallJSFunctionCreate")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CallJSFunctionCreate")]
 public static extern JSValue CallCreate(JSContext context, JSFunction function, JSObject thisObject, [In, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 4)]JSValue[] args, int numArgs, out JSScriptException error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="ConstructJSFunctionCreate")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="ConstructJSFunctionCreate")]
 public static extern JSObject ConstructCreate(JSContext context, JSFunction function, [In, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 3)]JSValue[] args, int numArgs, out JSScriptException error);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSFunctionAsValue")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSFunctionAsValue")]
 public static extern JSValue AsValue(JSFunction fun);
 // -------------------------------------------------------------------------
 // External
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSExternal")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="CreateJSExternal")]
 public static extern JSExternal CreateExternal(JSContext context, IntPtr value);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSExternalValue")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSExternalValue")]
 public static extern IntPtr GetExternalValue(JSContext context, JSExternal external);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSExternalAsValue")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="JSExternalAsValue")]
 public static extern JSValue AsValue(JSExternal external);
 }
 // -------------------------------------------------------------------------
 // Exceptions
 public static class ScriptException
 {
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="RetainJSScriptException")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="RetainJSScriptException")]
 public static extern void Retain(JSContext context, JSScriptException e);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="ReleaseJSScriptException")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="ReleaseJSScriptException")]
 public static extern void Release(JSContext context, JSScriptException e);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptException")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptException")]
 public static extern JSValue GetException(JSScriptException e);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptExceptionMessage")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptExceptionMessage")]
 public static extern JSString GetMessage(JSScriptException e);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptExceptionFileName")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptExceptionFileName")]
 public static extern JSString GetFileName(JSScriptException e);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptExceptionLineNumber")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptExceptionLineNumber")]
 public static extern int GetLineNumber(JSScriptException e);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptExceptionStackTrace")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptExceptionStackTrace")]
 public static extern JSString GetStackTrace(JSScriptException e);
-[DllImport("V8Simple.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptExceptionSourceLine")]
+[DllImport("V8Simple", CallingConvention = CallingConvention.Cdecl, EntryPoint="GetJSScriptExceptionSourceLine")]
 public static extern JSString GetSourceLine(JSScriptException e);
 }
 }

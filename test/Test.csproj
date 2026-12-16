@@ -1,11 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net6.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\V8Simple.net.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NUnit" Version="3.13.3" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('..\lib\libV8Simple.dylib')">
+    <None Include="..\lib\libV8Simple.dylib" Link="libV8Simple.dylib" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

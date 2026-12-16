@@ -1,25 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net6.0</TargetFramework>
-    <Version>5.5.0</Version>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>8.9.255</Version>
+    <EnableDefaultItems>false</EnableDefaultItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="test\**\*" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Remove="building-v8\**\*" />
-    <None Remove="deps\**\*" />
-    <None Remove="osx_build.sh" />
-    <None Remove="V8Simple.vcxproj.filters" />
-    <None Remove="Makefile" />
-    <None Remove="README.md" />
-    <None Remove=".gitignore" />
-    <None Remove="V8Simple.cpp" />
-    <None Remove="extract_pinvoke.sh" />
-    <None Remove="V8Simple.h" />
-    <None Remove="LICENSE.txt" />
-    <None Remove="android_build.sh" />
-    <None Remove="lib\**\*" />
-    <None Remove="test\**\*" />
+    <Compile Include="V8Simple.cs" />
+    <Compile Include="Metadata.cs" />
   </ItemGroup>
 </Project>
