@@ -1,10 +1,11 @@
 #include "V8Simple.h"
 #include <include/v8.h>
-#include <include/v8-debug.h>
+#include <include/v8-inspector.h>
 #include <include/libplatform/libplatform.h>
 #include <vector>
 #include <cstdlib>
 #include <atomic>
+#include <memory>
 
 struct RefCounted
 {
@@ -50,12 +51,24 @@ struct ArrayBufferAllocator: v8::ArrayBuffer::Allocator
 	}
 };
 
-v8::Platform* _platform = nullptr;
+std::unique_ptr<v8::Platform> _platform;
 
 // Using this and not plain v8::Persistents ensures that the references are
 // reset in the destructor.
 template<class T>
 using ResettingPersistent = v8::Persistent<T, v8::CopyablePersistentTraits<T>>;
+
+struct JSContext;
+struct InspectorClient : v8_inspector::V8InspectorClient {};
+struct InspectorChannel : v8_inspector::V8Inspector::Channel
+{
+	JSContext* Context;
+	explicit InspectorChannel(JSContext* context) : Context(context) {}
+	void sendResponse(int, std::unique_ptr<v8_inspector::StringBuffer> message) override;
+	void sendNotification(std::unique_ptr<v8_inspector::StringBuffer> message) override;
+	void flushProtocolNotifications() override {}
+	void Deliver(std::unique_ptr<v8_inspector::StringBuffer> message);
+};
 
 struct JSContext : RefCounted
 {
@@ -65,6 +78,10 @@ struct JSContext : RefCounted
 	ResettingPersistent<v8::Context> Handle;
 	JSDebugMessageHandler DebugMessageHandler;
 	void* DebugMessageHandlerData;
+	InspectorClient Client;
+	InspectorChannel Channel;
+	std::unique_ptr<v8_inspector::V8Inspector> Inspector;
+	std::unique_ptr<v8_inspector::V8InspectorSession> InspectorSession;
 
 	JSContext(
 		JSCallbackFinalizer callbackFinalizer,
@@ -73,12 +90,13 @@ struct JSContext : RefCounted
 		, ExternalFinalizer(externalFinalizer)
 		, DebugMessageHandler(nullptr)
 		, DebugMessageHandlerData(nullptr)
+		, Channel(this)
 	{
-		if (_platform == nullptr)
+		if (!_platform)
 		{
 			v8::V8::InitializeICU();
-			_platform = v8::platform::CreateDefaultPlatform();
-			v8::V8::InitializePlatform(_platform);
+			_platform = v8::platform::NewDefaultPlatform();
+			v8::V8::InitializePlatform(_platform.get());
 			v8::V8::Initialize();
 		}
 
@@ -95,17 +113,27 @@ struct JSContext : RefCounted
 		v8::Context::Scope contextScope(localContext);
 
 		Handle.Reset(Isolate, localContext);
+		Inspector = v8_inspector::V8Inspector::create(Isolate, &Client);
+		Inspector->contextCreated(v8_inspector::V8ContextInfo(localContext, 1, v8_inspector::StringView()));
+		InspectorSession = Inspector->connect(1, &Channel, v8_inspector::StringView());
 	}
 
 	virtual ~JSContext() override
 	{
-		auto oldData = DebugMessageHandlerData;
-		DebugMessageHandler = nullptr;
-		DebugMessageHandlerData = nullptr;
-		if (ExternalFinalizer != nullptr && oldData != nullptr)
-			ExternalFinalizer(oldData);
-		Handle.Reset();
-
+		{
+			v8::Locker locker(Isolate);
+			v8::Isolate::Scope isolateScope(Isolate);
+			v8::HandleScope handleScope(Isolate);
+			auto oldData = DebugMessageHandlerData;
+			DebugMessageHandler = nullptr;
+			DebugMessageHandlerData = nullptr;
+			if (ExternalFinalizer != nullptr && oldData != nullptr)
+				ExternalFinalizer(oldData);
+			InspectorSession.reset();
+			Inspector->contextDestroyed(LocalHandle());
+			Inspector.reset();
+			Handle.Reset();
+		}
 		Isolate->Dispose();
 		Isolate = nullptr;
 	}
@@ -162,6 +190,29 @@ struct JSString : JSValue
 	inline v8::Local<v8::String> LocalHandle(v8::Isolate* isolate) { return Handle.Get(isolate); }
 	inline v8::Local<v8::String> LocalHandle(JSContext* context) { return Handle.Get(context->Isolate); }
 };
+
+void InspectorChannel::Deliver(std::unique_ptr<v8_inspector::StringBuffer> message)
+{
+	if (!message || !Context->DebugMessageHandler)
+		return;
+	auto view = message->string();
+	v8::Local<v8::String> value;
+	if (view.is8Bit())
+		value = v8::String::NewFromOneByte(Context->Isolate, view.characters8(), v8::NewStringType::kNormal, static_cast<int>(view.length())).ToLocalChecked();
+	else
+		value = v8::String::NewFromTwoByte(Context->Isolate, view.characters16(), v8::NewStringType::kNormal, static_cast<int>(view.length())).ToLocalChecked();
+	Context->DebugMessageHandler(Context->DebugMessageHandlerData, new JSString(Context->Isolate, value));
+}
+
+void InspectorChannel::sendResponse(int, std::unique_ptr<v8_inspector::StringBuffer> message)
+{
+	Deliver(std::move(message));
+}
+
+void InspectorChannel::sendNotification(std::unique_ptr<v8_inspector::StringBuffer> message)
+{
+	Deliver(std::move(message));
+}
 
 struct JSBool : JSValue
 {
@@ -263,7 +314,7 @@ inline static auto TryCatch(
 	*outError = nullptr;
 	try
 	{
-		v8::TryCatch tryCatch;
+		v8::TryCatch tryCatch(v8::Isolate::GetCurrent());
 		return inner(tryCatch);
 	}
 	catch (JSScriptException* exception)
@@ -310,7 +361,7 @@ static void Throw(JSContext* context, const v8::TryCatch& tryCatch)
 	JSValue* exception = nullptr;
 	if (!tryCatch.Exception().IsEmpty())
 	{
-		v8::TryCatch innerTryCatch;
+		v8::TryCatch innerTryCatch(context->Isolate);
 		exception = Wrap(context, innerTryCatch, tryCatch.Exception());
 	}
 
@@ -365,7 +416,7 @@ static JSValue* Wrap(JSContext* context, const v8::TryCatch& tryCatch, v8::Local
 	if (value->IsNumber())
 		return new JSDouble(FromJust(context, tryCatch, value->NumberValue(context->LocalHandle())));
 	if (value->IsBoolean())
-		return new JSBool(FromJust(context, tryCatch, value->BooleanValue(context->LocalHandle())));
+		return new JSBool(value->BooleanValue(context->Isolate));
 	if (value->IsString())
 		return new JSString(context->Isolate, FromJust(context, tryCatch, value->ToString(context->LocalHandle())));
 	if (value->IsArray())
@@ -441,7 +492,6 @@ DllPublic void CDecl ReleaseJSContext(JSContext* context)
 {
 	if (context != nullptr)
 	{
-		v8::Locker(context->Isolate);
 		context->Release();
 	}
 }
@@ -482,30 +532,12 @@ DllPublic const char* CDecl GetV8Version() { return v8::V8::GetVersion(); }
 // Debug
 DllPublic void CDecl SetJSDebugMessageHandler(JSContext* context, void* data, JSDebugMessageHandler messageHandler)
 {
-	static JSContext* debugContext;
-	debugContext = context;
 	if (context->DebugMessageHandlerData != data || context->DebugMessageHandler != messageHandler)
 	{
 		V8Scope scope(context);
 		auto oldData = context->DebugMessageHandlerData;
-
-		if (messageHandler == nullptr)
-		{
-			context->DebugMessageHandler = nullptr;
-			context->DebugMessageHandlerData = nullptr;
-			v8::Debug::SetMessageHandler(context->Isolate, nullptr);
-		}
-		else
-		{
-			context->DebugMessageHandlerData = data;
-			context->DebugMessageHandler = messageHandler;
-			v8::Debug::SetMessageHandler(context->Isolate, [] (const v8::Debug::Message& message)
-			{
-				auto isolate = message.GetIsolate();
-				v8::HandleScope handleScope(isolate);
-				debugContext->DebugMessageHandler(debugContext->DebugMessageHandlerData, new JSString(isolate, message.GetJSON()));
-			});
-		}
+		context->DebugMessageHandlerData = data;
+		context->DebugMessageHandler = messageHandler;
 		if (context->ExternalFinalizer != nullptr && oldData != nullptr)
 			context->ExternalFinalizer(oldData);
 	}
@@ -513,13 +545,14 @@ DllPublic void CDecl SetJSDebugMessageHandler(JSContext* context, void* data, JS
 
 DllPublic void CDecl SendJSDebugCommand(JSContext* context, const uint16_t* command, int length)
 {
-	v8::Debug::SendCommand(context->Isolate, command, length);
+	V8Scope scope(context);
+	context->InspectorSession->dispatchProtocolMessage(v8_inspector::StringView(command, static_cast<size_t>(length)));
 }
 
 DllPublic void CDecl ProcessJSDebugMessages(JSContext* context)
 {
 	V8Scope scope(context);
-	v8::Debug::ProcessDebugMessages(context->Isolate);
+	context->Channel.flushProtocolNotifications();
 }
 
 // -------------------------------------------------------------------------
@@ -534,7 +567,7 @@ DllPublic void CDecl ReleaseJSValue(JSContext* context, JSValue* value)
 {
 	if (value != nullptr && context != nullptr)
 	{
-		v8::Locker(context->Isolate);
+		v8::Locker locker(context->Isolate);
 		value->Release();
 	}
 	else
@@ -713,7 +746,7 @@ DllPublic JSFunction* CDecl CreateJSCallback(JSContext* context, void* data, JSC
 					try
 					{
 						{
-							v8::TryCatch tryCatch;
+							v8::TryCatch tryCatch(isolate);
 							for (int i = 0; i < numArgs; ++i)
 								args[i] = Wrap(closure->context, tryCatch, info[i]);
 						}
@@ -768,7 +801,7 @@ DllPublic int CDecl JSStringLength(JSContext* context, JSString* string)
 DllPublic void CDecl WriteJSStringBuffer(JSContext* context, JSString* string, uint16_t* outBuffer, bool nullTerminate)
 {
 	V8Scope scope(context);
-	string->LocalHandle(context)->Write(outBuffer, 0, -1, nullTerminate ? v8::String::NO_OPTIONS : v8::String::NO_NULL_TERMINATION);
+	string->LocalHandle(context)->Write(context->Isolate, outBuffer, 0, -1, nullTerminate ? v8::String::NO_OPTIONS : v8::String::NO_NULL_TERMINATION);
 }
 
 DllPublic JSValue* CDecl JSStringAsValue(JSString* string) { return static_cast<JSValue*>(string); }
@@ -963,7 +996,7 @@ DllPublic void CDecl RetainJSScriptException(JSContext* context, JSScriptExcepti
 {
 	if (e != nullptr)
 	{
-		v8::Locker(context->Isolate);
+		v8::Locker locker(context->Isolate);
 		e->Retain();
 	}
 }
@@ -971,7 +1004,7 @@ DllPublic void CDecl ReleaseJSScriptException(JSContext* context, JSScriptExcept
 {
 	if (e != nullptr)
 	{
-		v8::Locker(context->Isolate);
+		v8::Locker locker(context->Isolate);
 		e->Release();
 	}
 }

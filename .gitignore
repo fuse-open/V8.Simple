@@ -1,7 +1,17 @@
 .vs/
 bin/
 lib/
+deps/libs/
 obj/
+building-v8/v8/
+building-v8/v8-new/
+building-v8/depot_tools/
+building-v8/.gclient*
+building-v8/.cipd/
+building-v8/tools/
+building-v8/gn
+building-v8/gn.exe
+building-v8/.versions/
 
 *.deps.json
 *.dll
