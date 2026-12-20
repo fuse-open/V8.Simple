@@ -3,10 +3,10 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 repo_dir="$(cd "$script_dir/.." && pwd)"
-v8_dir="${V8_SOURCE_DIR:-$script_dir/v8-new}"
+v8_dir="${V8_SOURCE_DIR:-$script_dir/v8-15}"
 requested_arch="${1:-$(uname -m)}"
 is_debug="${V8_IS_DEBUG:-false}"
-gn_tool="${GN:-$script_dir/gn}"
+gn_tool="${GN:-$script_dir/depot_tools/gn}"
 
 case "$requested_arch" in
   arm64|x64|universal) ;;
@@ -20,21 +20,11 @@ for tool in ninja lipo; do
   command -v "$tool" >/dev/null || { echo "Missing build tool: $tool" >&2; exit 1; }
 done
 
-# V8 8.9 build scripts need Python 3.9 on current macOS systems.
-if [[ -x /usr/bin/python3 ]]; then
-  python_dir="$(mktemp -d)"
-  printf '#!/bin/sh\nexec /usr/bin/python3 "$@"\n' > "$python_dir/python"
-  chmod +x "$python_dir/python"
-  export PATH="$python_dir:$PATH"
-  trap 'rm -rf "$python_dir"' EXIT
-fi
-
 build_arch() {
   local arch="$1"
   local macho_arch="$arch"
   local configuration=release
   local stage_root="$repo_dir/deps/libs/osx"
-  local clang_path="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr"
 
   if [[ "$is_debug" == true ]]; then
     configuration=debug
@@ -47,7 +37,10 @@ build_arch() {
     macho_arch=x86_64
   fi
 
-  (cd "$v8_dir" && "$gn_tool" gen "$out_dir" --args="target_cpu=\"$arch\" is_debug=$is_debug is_component_build=false v8_monolithic=true v8_use_external_startup_data=false v8_enable_i18n_support=false use_custom_libcxx=false clang_use_chrome_plugins=false clang_base_path=\"$clang_path\" mac_deployment_target=\"11.0\" treat_warnings_as_errors=false")
+  (cd "$v8_dir" && "$gn_tool" gen "$out_dir" --args="target_os=\"mac\" target_cpu=\"$arch\" is_debug=$is_debug is_component_build=false v8_monolithic=true v8_use_external_startup_data=false v8_enable_i18n_support=false v8_enable_temporal_support=false v8_enable_sandbox=false v8_generate_external_defines_header=true cppgc_enable_object_section_gcinfo=false use_allocator_shim=false use_custom_libcxx=false use_custom_libcxx_for_host=false mac_deployment_target=\"11.0\" treat_warnings_as_errors=false")
+  if [[ "${V8_GEN_ONLY:-false}" == true ]]; then
+    return
+  fi
   ninja -C "$out_dir" -j "${V8_JOBS:-4}" v8_monolith
   lipo -verify_arch "$macho_arch" "$archive"
   mkdir -p "$stage_root/$arch"
