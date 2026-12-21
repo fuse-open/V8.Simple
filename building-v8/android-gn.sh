@@ -2,53 +2,29 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
-v8_dir="${V8_SOURCE_DIR:-$script_dir/v8-new}"
-gn_tool="${GN:-$script_dir/gn}"
-ndk_dir="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
-sdk_dir="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+v8_dir="${V8_SOURCE_DIR:-$script_dir/v8-15}"
+gn_tool="${GN:-$script_dir/depot_tools/gn}"
+ndk_dir="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$v8_dir/third_party/android_toolchain/ndk}}"
 arch="${1:-arm64}"
+api="${ANDROID_API:-29}"
 
 case "$arch" in
   arm64) abi=arm64-v8a ;;
-  arm) abi=armeabi-v7a ;;
-  *) echo "Usage: $0 [arm64|arm]" >&2; exit 2 ;;
+  x64) abi=x86_64 ;;
+  *) echo "Usage: $0 [arm64|x64]" >&2; exit 2 ;;
 esac
 
+[[ "$(uname -s)" == Linux ]] || { echo "V8 15 supports Android builds only on Linux hosts." >&2; exit 1; }
 [[ -f "$v8_dir/BUILD.gn" ]] || { echo "Run building-v8/fetch.sh android first." >&2; exit 1; }
-[[ -f "$v8_dir/third_party/android_ndk/BUILD.gn" ]] || { echo "Run building-v8/fetch.sh android first." >&2; exit 1; }
 [[ -x "$gn_tool" ]] || { echo "Missing GN: $gn_tool" >&2; exit 1; }
 [[ -d "$ndk_dir" ]] || { echo "Set ANDROID_NDK_HOME to an installed Android NDK." >&2; exit 1; }
-[[ -d "$sdk_dir" ]] || { echo "Set ANDROID_HOME to an installed Android SDK." >&2; exit 1; }
 command -v ninja >/dev/null || { echo "Ninja is required." >&2; exit 1; }
 
-# V8 8.9's helper scripts expect the system Python shipped with macOS.
-if [[ "$(uname -s)" == Darwin && -x /usr/bin/python3 ]]; then
-  python_dir="$(mktemp -d)"
-  printf '#!/bin/sh\nexec /usr/bin/python3 "$@"\n' > "$python_dir/python"
-  chmod +x "$python_dir/python"
-  export PATH="$python_dir:$PATH"
-  trap 'rm -rf "$python_dir"' EXIT
-fi
-
-case "$(uname -s)" in
-  Darwin) ndk_host=darwin-x86_64 ;;
-  Linux) ndk_host=linux-x86_64 ;;
-  *) echo "Android build requires macOS or Linux." >&2; exit 1 ;;
-esac
+ndk_host=linux-x86_64
 clang_dir="$ndk_dir/toolchains/llvm/prebuilt/$ndk_host"
-[[ -x "$clang_dir/bin/clang++" ]] || { echo "NDK clang++ missing: $clang_dir" >&2; exit 1; }
-if [[ "$(uname -s)" == Darwin ]]; then
-  host_clang_dir="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr"
-else
-  host_clang_dir="$(dirname "$(dirname "$(command -v clang++)")")"
-fi
-
-snapshot_arg=""
-if [[ "$(uname -s):$(uname -m)" == Darwin:arm64 ]]; then
-  snapshot_arg=' v8_snapshot_toolchain="//build/toolchain/mac:clang_arm64"'
-fi
+[[ -d "$clang_dir/sysroot/usr/include" ]] || { echo "NDK sysroot missing: $clang_dir" >&2; exit 1; }
 out_dir="$v8_dir/out.gn/android-$arch.release"
-"$gn_tool" gen "$out_dir" --root="$v8_dir" --args="target_os=\"android\" target_cpu=\"$arch\" is_debug=false is_component_build=false v8_monolithic=true v8_use_external_startup_data=false v8_enable_i18n_support=false android_ndk_root=\"$ndk_dir\" android_sdk_root=\"$sdk_dir\" clang_base_path=\"$host_clang_dir\" use_custom_libcxx=false clang_use_chrome_plugins=false treat_warnings_as_errors=false$snapshot_arg"
+(cd "$v8_dir" && "$gn_tool" gen "$out_dir" --args="target_os=\"android\" target_cpu=\"$arch\" is_debug=false is_component_build=false v8_monolithic=true v8_use_external_startup_data=false v8_enable_i18n_support=false v8_enable_temporal_support=false v8_enable_sandbox=false v8_generate_external_defines_header=true use_allocator_shim=false android_ndk_root=\"$ndk_dir\" android_ndk_api_level=$api use_custom_libcxx=false use_custom_libcxx_for_host=false treat_warnings_as_errors=false")
 if [[ "${V8_GEN_ONLY:-false}" == true ]]; then
   exit 0
 fi

@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <atomic>
 #include <memory>
+#include <utility>
 
 struct RefCounted
 {
@@ -53,10 +54,9 @@ struct ArrayBufferAllocator: v8::ArrayBuffer::Allocator
 
 std::unique_ptr<v8::Platform> _platform;
 
-// Using this and not plain v8::Persistents ensures that the references are
-// reset in the destructor.
+// Global handles release their V8 storage when destroyed.
 template<class T>
-using ResettingPersistent = v8::Persistent<T, v8::CopyablePersistentTraits<T>>;
+using ResettingPersistent = v8::Global<T>;
 
 struct JSContext;
 struct InspectorClient : v8_inspector::V8InspectorClient {};
@@ -115,7 +115,8 @@ struct JSContext : RefCounted
 		Handle.Reset(Isolate, localContext);
 		Inspector = v8_inspector::V8Inspector::create(Isolate, &Client);
 		Inspector->contextCreated(v8_inspector::V8ContextInfo(localContext, 1, v8_inspector::StringView()));
-		InspectorSession = Inspector->connect(1, &Channel, v8_inspector::StringView());
+		InspectorSession = Inspector->connect(1, &Channel, v8_inspector::StringView(),
+			v8_inspector::V8Inspector::kUntrusted);
 	}
 
 	virtual ~JSContext() override
@@ -681,7 +682,12 @@ DllPublic JSValue* CDecl CreateJSBool(bool value) { return new JSBool(value); }
 DllPublic JSObject* CDecl CreateExternalJSArrayBuffer(JSContext* context, void* data, int byteLength)
 {
 	V8Scope scope(context);
-	return new JSObject(context->Isolate, v8::ArrayBuffer::New(context->Isolate, data, (size_t)byteLength));
+	if (byteLength < 0)
+		return nullptr;
+	std::shared_ptr<v8::BackingStore> backingStore(
+		v8::ArrayBuffer::NewBackingStore(data, static_cast<size_t>(byteLength),
+			v8::BackingStore::EmptyDeleter, nullptr));
+	return new JSObject(context->Isolate, v8::ArrayBuffer::New(context->Isolate, backingStore));
 }
 
 DllPublic JSFunction* CDecl CreateJSCallback(JSContext* context, void* data, JSCallback callback, JSScriptException** outError)
@@ -697,7 +703,8 @@ DllPublic JSFunction* CDecl CreateJSCallback(JSContext* context, void* data, JSC
 		};
 		auto closure = new Closure{context, {}, data, callback};
 
-		auto localClosure = v8::External::New(context->Isolate, closure);
+		auto localClosure = v8::External::New(context->Isolate, closure,
+			v8::kExternalPointerTypeTagDefault);
 		closure->finalizer.Reset(context->Isolate, localClosure);
 
 		closure->finalizer.SetWeak(
@@ -735,9 +742,9 @@ DllPublic JSFunction* CDecl CreateJSCallback(JSContext* context, void* data, JSC
 					auto isolate = info.GetIsolate();
 					v8::HandleScope handleScope(isolate);
 					Closure* closure =
-						static_cast<Closure*>(info.Data().
+						static_cast<Closure*>(info.DataV2().
 							As<v8::External>()
-							->Value());
+							->Value(v8::kExternalPointerTypeTagDefault));
 
 					auto numArgs = info.Length();
 					std::vector<JSValue*> args(numArgs);
@@ -801,7 +808,9 @@ DllPublic int CDecl JSStringLength(JSContext* context, JSString* string)
 DllPublic void CDecl WriteJSStringBuffer(JSContext* context, JSString* string, uint16_t* outBuffer, bool nullTerminate)
 {
 	V8Scope scope(context);
-	string->LocalHandle(context)->Write(context->Isolate, outBuffer, 0, -1, nullTerminate ? v8::String::NO_OPTIONS : v8::String::NO_NULL_TERMINATION);
+	auto localString = string->LocalHandle(context);
+	localString->Write(context->Isolate, 0, static_cast<uint32_t>(localString->Length()), outBuffer,
+		nullTerminate ? v8::String::WriteFlags::kNullTerminate : v8::String::WriteFlags::kNone);
 }
 
 DllPublic JSValue* CDecl JSStringAsValue(JSString* string) { return static_cast<JSValue*>(string); }
@@ -866,7 +875,7 @@ DllPublic void* CDecl GetJSObjectArrayBufferData(JSContext* context, JSObject* o
 		*outError = JSRuntimeError::TypeError;
 		return nullptr;
 	}
-	return localObj.As<v8::ArrayBuffer>()->GetContents().Data();
+	return localObj.As<v8::ArrayBuffer>()->Data();
 }
 
 DllPublic JSValue* CDecl JSObjectAsValue(JSObject* obj) { return static_cast<JSValue*>(obj); }
@@ -955,7 +964,8 @@ DllPublic JSExternal* CDecl CreateJSExternal(JSContext* context, void* value)
 {
 	V8Scope scope(context);
 
-	auto localExternal = v8::External::New(context->Isolate, value);
+	auto localExternal = v8::External::New(context->Isolate, value,
+		v8::kExternalPointerTypeTagDefault);
 
 	struct Closure
 	{
@@ -985,7 +995,7 @@ DllPublic JSExternal* CDecl CreateJSExternal(JSContext* context, void* value)
 DllPublic void* CDecl GetJSExternalValue(JSContext* context, JSExternal* external)
 {
 	V8Scope scope(context);
-	return external->LocalHandle(context)->Value();
+	return external->LocalHandle(context)->Value(v8::kExternalPointerTypeTagDefault);
 }
 
 DllPublic JSValue* CDecl JSExternalAsValue(JSExternal* external) { return static_cast<JSValue*>(external); }

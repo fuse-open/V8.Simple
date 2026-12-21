@@ -2,7 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-v8_dir="${V8_SOURCE_DIR:-$PWD/building-v8/v8-new}"
+v8_dir="${V8_SOURCE_DIR:-$PWD/building-v8/v8-15}"
 
 requested_arch="${1:-$(uname -m)}"
 case "$requested_arch" in
@@ -16,6 +16,7 @@ build_arch() {
   local lib_dir="deps/libs/osx/$arch"
   local output_dir="lib/osx-$arch"
   local archive="$lib_dir/libv8_monolith.a"
+  local generated_headers="$v8_dir/out.gn/$arch.release/gen/include"
   local macho_arch="$arch"
 
   if [[ "$arch" == x64 ]]; then
@@ -26,13 +27,13 @@ build_arch() {
     echo "Missing $archive. Run building-v8/osx-gn.sh $arch first." >&2
     exit 1
   fi
+  [[ -f "$generated_headers/v8-gn.h" ]] || { echo "Missing $generated_headers/v8-gn.h. Run building-v8/osx-gn.sh $arch first." >&2; exit 1; }
   lipo -verify_arch "$macho_arch" "$archive"
 
   mkdir -p "$output_dir" "obj/osx-$arch"
-  clang++ -std=c++17 -fexceptions -fno-rtti -fPIC -Oz -arch "$macho_arch" \
+  clang++ -std=c++20 -fexceptions -fno-rtti -fPIC -Oz -arch "$macho_arch" \
     -fvisibility=hidden -fvisibility-inlines-hidden -DBUILDING_DLL \
-    -DV8_COMPRESS_POINTERS -DV8_31BIT_SMIS_ON_64BIT_ARCH -DCPPGC_CAGED_HEAP \
-    -I"$v8_dir" -I"$v8_dir/include" \
+    -DV8_GN_HEADER -I"$generated_headers" -I"$v8_dir" -I"$v8_dir/include" \
     -c V8Simple.cpp -o "obj/osx-$arch/V8Simple.o"
   clang++ -arch "$macho_arch" -dynamiclib -Wl,-dead_strip \
     -Wl,-install_name,@rpath/libV8Simple.dylib \

@@ -1,5 +1,5 @@
 LDFLAGS+= -flto -fPIC -dead_strip
-CXXFLAGS+= -fexceptions -Wall -std=c++11
+CXXFLAGS+= -fexceptions -Wall -std=c++20
 
 FILE=V8Simple
 LIB_DIR=lib
